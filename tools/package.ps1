@@ -39,6 +39,14 @@ if ($ini -notmatch '(?m)^level\s*=\s*info\s*$') {
 # runtimes, requirements and installing is written once, there.
 $readme = Join-Path $root 'README.md'
 
+# The hand-over clip, an Open Animation Replacer submod (assets\OAR\README.md).
+# Not something a zip may go out without: a player with OAR and GPMA would
+# get the slot's own clip and a bottle in a hand that never moves.
+$oar = Join-Path $root 'assets\OAR\FollowerTactics'
+if (-not (Test-Path (Join-Path $oar 'HandOver\GPMAOffsetAnimation.hkx'))) {
+    throw "assets\OAR\FollowerTactics\HandOver\GPMAOffsetAnimation.hkx is missing -- see assets\OAR\README.md"
+}
+
 $testNote = @"
 This is the TEST build of FollowerTactics ${version}: the same DLL as
 follower-tactics-$version.zip, with the log level set to debug.
@@ -66,6 +74,9 @@ foreach ($flavour in @(
     $translations = Join-Path $plugins 'FollowerTactics\Translations'
     New-Item -ItemType Directory -Force $translations | Out-Null
     Copy-Item (Join-Path $root 'assets\Translations\*.json') $translations
+    $animations = Join-Path $stage 'meshes\actors\character\animations\OpenAnimationReplacer'
+    New-Item -ItemType Directory -Force $animations | Out-Null
+    Copy-Item -Recurse $oar $animations
     Copy-Item $readme, (Join-Path $root 'LICENSE') $stage
     if ($flavour.Notes) { Set-Content -Path (Join-Path $stage 'TEST-BUILD.txt') -Value $flavour.Notes -Encoding UTF8 }
 

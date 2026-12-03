@@ -1,8 +1,11 @@
 #include "game/Actions.h"
 
 #include "core/Routes.h"
+#include "core/Snapshot.h"
+#include "game/Approach.h"
 #include "game/Bag.h"
 #include "game/Blows.h"
+#include "game/Gesture.h"
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
@@ -100,7 +103,7 @@ ActionResult Consume(RE::Actor *actor, RE::TESBoundObject *item)
 //
 // Not counted as a potion drunk by the game's statistics, and nothing that
 // listens for the equip hears it: the one given to never drank it.
-ActionResult Give(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targetId)
+ActionResult GiveNow(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targetId)
 {
     if (!potion || potion->IsPoison() || potion->IsFood())
         return ActionResult::MissingItem;
@@ -144,6 +147,8 @@ ActionResult Give(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targetI
                         {"toFormId", log::Id(target->GetFormID())},
                         {"toName", log::NameOf(target)}},
                        "{} gave {} to {}", Describe(giver), log::NameOf(potion), Describe(target));
+    // Every other give to them stands back a moment (game/Approach.h).
+    NoteGiven(giver->GetFormID(), target->GetFormID());
     return ActionResult::Performed;
 }
 
@@ -420,7 +425,9 @@ const char *ToString(ActionResult r) noexcept
     case ActionResult::Busy:
         return "a cast or a blow of theirs is still in flight";
     case ActionResult::NoTarget:
-        return "the spell needs a target and there is no one to fight";
+        return "the action needs a target and there is no one for it";
+    case ActionResult::CannotReach:
+        return "too far to hand it over, and the giver could not be drawn to them";
     }
     return "?";
 }
@@ -640,6 +647,11 @@ ActionResult Blow(RE::Actor *actor, const ft::Action &action, ft::ActorId target
 
 } // namespace
 
+ActionResult HandOver(RE::Actor *giver, std::uint32_t potionForm, std::uint32_t targetId)
+{
+    return GiveNow(giver, RE::TESForm::LookupByID<RE::AlchemyItem>(potionForm), targetId);
+}
+
 ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *actor, int ruleIndex,
                      std::string_view ruleName, ft::Layer layer)
 {
@@ -658,8 +670,18 @@ ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *ac
         return ActionResult::NoSuchAction;
     case ft::Route::Consume:
         return Consume(actor, Consumable(action.form));
-    case ft::Route::Give:
-        return Give(actor, RE::TESForm::LookupByID<RE::AlchemyItem>(action.form), target);
+    case ft::Route::Give: {
+        // Within a hand's reach it is handed over now; further, the giver
+        // walks over first and hands it on arrival (game/Approach.h). The
+        // evaluator fired it only within the approach reach.
+        auto *to = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr;
+        if (to && actor->GetPosition().GetDistance(to->GetPosition()) > ft::Snapshot::kDefaultGiveReach)
+            return RequestApproach(actor, action.form, to, ruleIndex, ruleName);
+        // With the gesture, the bottle goes on its held frame (game/Gesture.h).
+        if (GestureReady(actor))
+            return GiveWithGesture(actor, action.form, target, TacticsSeconds());
+        return HandOver(actor, action.form, target);
+    }
     case ft::Route::ApplyPoison: {
         auto *poison = RE::TESForm::LookupByID<RE::AlchemyItem>(action.form);
         return ApplyPoison(actor, poison && poison->IsPoison() ? poison : nullptr);

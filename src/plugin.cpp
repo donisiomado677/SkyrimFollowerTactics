@@ -8,10 +8,13 @@
 #include "fix/DispelHold.h"
 #include "fix/StaffCharge.h"
 #include "game/AiScore.h"
+#include "game/Approach.h"
 #include "game/Blows.h"
+#include "game/Gesture.h"
 #include "game/Hits.h"
 #include "game/I18n.h"
 #include "game/Log.h"
+#include "game/OarCondition.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
 #include "game/Places.h"
@@ -41,6 +44,8 @@ void OnDataLoaded()
     // than failing the whole plugin. Each follower's records are made when
     // the tick first sees them.
     ft::game::InitPackages();
+    // The hand-over gesture's tuning (game/Gesture.h), from the ini.
+    ft::game::LoadGestureSettings();
     ft::game::ChargeOurCasts();
 
     ft::game::Install();
@@ -99,6 +104,11 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
 
     const bool listening =
         SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message *message) {
+            // OAR takes custom conditions up to this message and not after
+            // (game/OarCondition.h).
+            if (message->type == SKSE::MessagingInterface::kPostLoad)
+                ft::game::RegisterOarCondition();
+
             if (message->type == SKSE::MessagingInterface::kDataLoaded)
                 OnDataLoaded();
 
@@ -124,6 +134,8 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
                 ft::game::ResetAiScores();
                 ft::fix::ResetDispelHold();
                 ft::game::ResetBlows();
+                ft::game::ResetApproaches();
+                ft::game::ResetGestures();
                 ft::game::ResetPlayerCasts();
                 ft::game::ForgetStatuses();
                 ft::game::ForgetPlaces();
@@ -142,6 +154,8 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
             {
                 ft::game::ReleaseAllLeases("saving");
                 ft::game::EndAllBlows("saving");
+                ft::game::EndAllApproaches("saving");
+                ft::game::EndAllGestures("saving");
                 ft::game::EndAllPlayerCasts("saving");
                 // And the abilities of perks bought here, whose mark on a
                 // value the save would keep; a task puts them back as soon

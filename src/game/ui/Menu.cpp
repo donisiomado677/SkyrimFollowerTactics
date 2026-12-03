@@ -7,13 +7,16 @@
 #include "game/ui/Widgets.h"
 
 #include "core/MenuSlots.h"
+#include "game/Gesture.h"
 #include "game/Log.h"
 #include "game/Settings.h"
 #include "game/Tactics.h"
 #include "game/Util.h"
 #include "progression/game/Service.h"
 #include <SKSEMenuFramework.h>
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -154,11 +157,130 @@ void DrawSettings()
                Tr("Click to have AI use self-targeting damage spells like Firestorm (follower only)"),
                Tr("Click to have AI not use self-targeting damage spells like Firestorm (follower only)")))
         settings.selfDamageSpells = !settings.selfDamageSpells;
+    // A give rule's potion handed to someone further than a hand's reach:
+    // the follower walks over, staying in the fight (game/Approach.h).
+    if (toggle("giveApproach", settings.giveApproach, Tr("Walk over to give potions"),
+               Tr("Click to have followers walk over to give a potion to someone further away (follower only)"),
+               Tr("Click to have followers give potions only when already close (follower only)")))
+        settings.giveApproach = !settings.giveApproach;
+    // How far and how long they walk, and how soon they give it up
+    // (core/Approach.h, ApproachStyle); greyed with the walk off.
+    {
+        const auto slider = [](const char *id, float &value, float lo, float hi, const char *format, const char *label,
+                               const char *hover) {
+            Im::SetNextItemWidth(Im::GetFontSize() * 10.0f);
+            const bool moved = Im::SliderFloat(id, &value, lo, hi, format, Im::ImGuiSliderFlags_AlwaysClamp);
+            if (Im::IsItemHovered(0))
+                Im::SetTooltip("%s", hover);
+            Im::SameLine(0.0f, kCellPadX);
+            Im::AlignTextToFramePadding();
+            Im::Text("%s", label);
+            return moved;
+        };
+        // Metres on the page, game units underneath: 70 units to the metre.
+        constexpr float kUnitsPerMetre = 70.0f;
+        Im::BeginDisabled(!settings.giveApproach);
+        ft::ApproachStyle &style = settings.approach;
+        float metres = style.reach / kUnitsPerMetre;
+        if (slider("##giveApproachReach", metres, ft::ApproachStyle::kReachMin / kUnitsPerMetre,
+                   ft::ApproachStyle::kReachMax / kUnitsPerMetre, "%.0f m", Tr("Furthest walk to give"),
+                   Tr("A follower walks to someone no further away than this to give them a potion")))
+            style.reach = metres * kUnitsPerMetre;
+        float seconds = static_cast<float>(style.maxSeconds);
+        if (slider("##giveApproachMaxSeconds", seconds, static_cast<float>(ft::ApproachStyle::kMaxSecondsMin),
+                   static_cast<float>(ft::ApproachStyle::kMaxSecondsMax), "%.0f s", Tr("Longest walk to give"),
+                   Tr("A walk is given longer the further it is, up to this; then the follower gives up")))
+            style.maxSeconds = seconds;
+        float rest = static_cast<float>(style.restSeconds);
+        if (slider("##giveApproachRestSeconds", rest, static_cast<float>(ft::ApproachStyle::kRestMin),
+                   static_cast<float>(ft::ApproachStyle::kRestMax), "%.0f s", Tr("Pause after a failed walk"),
+                   Tr("After a walk that got stuck or took too long, the follower fights this long before "
+                      "walking to give again")))
+            style.restSeconds = rest;
+        float tries = static_cast<float>(style.tries);
+        if (slider("##giveApproachTries", tries, static_cast<float>(ft::ApproachStyle::kTriesMin),
+                   static_cast<float>(ft::ApproachStyle::kTriesMax), "%.0f", Tr("Failed walks before giving up"),
+                   Tr("After this many failed walks in a row to the same person, the follower gives them "
+                      "potions only by hand for 20 seconds")))
+            style.tries = static_cast<int>(std::lround(tries));
+        Im::EndDisabled();
+    }
     if (settings.requireDualWieldStyle != was.requireDualWieldStyle ||
         settings.requireDualCastPerks != was.requireDualCastPerks ||
         settings.requirePowerBashPerk != was.requirePowerBashPerk || settings.variedAiChoices != was.variedAiChoices ||
-        settings.selfDamageSpells != was.selfDamageSpells || settings.manageCombatStyle != was.manageCombatStyle)
+        settings.selfDamageSpells != was.selfDamageSpells || settings.manageCombatStyle != was.manageCombatStyle ||
+        settings.giveApproach != was.giveApproach || !(settings.approach == was.approach))
         SetSettings(settings);
+
+    // The hand-over gesture (game/Gesture.h): the ini's [Gesture], live.
+    // Moved sliders take at once -- a bottle in a fist moves with them --
+    // and Save writes them to the ini for the next start.
+    // Only with `showSettings = true` in [Gesture]: tuning, not a setting
+    // every player needs on the page.
+    if (GestureSettings().showSettings)
+    {
+        Im::Spacing();
+        CentredHeading(Tr("Hand-over gesture"));
+        ft::GestureIni ini = GestureSettings();
+        const ft::GestureIni before = ini;
+        if (toggle("gestureEnabled", ini.enabled, Tr("Reach out with the potion"),
+                   Tr("Click to have followers hand potions over with a gesture (needs GP Offset Movement Animation)"),
+                   Tr("Click to have potions change hands at once")))
+            ini.enabled = !ini.enabled;
+        if (toggle("gestureHide", ini.hideLeftHand, Tr("Empty the left hand"),
+                   Tr("Click to hide what the left hand holds while handing a potion over"),
+                   Tr("Click to leave what the left hand holds in sight")))
+            ini.hideLeftHand = !ini.hideLeftHand;
+
+        const auto row = [](const char *id, float *values, int count, float lo, float hi, const char *format,
+                            const char *label) {
+            Im::SetNextItemWidth(Im::GetFontSize() * 14.0f);
+            bool moved = false;
+            if (count == 3)
+                moved = Im::SliderFloat3(id, values, lo, hi, format, Im::ImGuiSliderFlags_AlwaysClamp);
+            else
+                moved = Im::SliderFloat(id, values, lo, hi, format, Im::ImGuiSliderFlags_AlwaysClamp);
+            Im::SameLine(0.0f, kCellPadX);
+            Im::AlignTextToFramePadding();
+            Im::Text("%s", label);
+            return moved;
+        };
+        row("##gestureOffset", ini.offset.data(), 3, -ft::kGestureOffsetLimit, ft::kGestureOffsetLimit, "%.1f",
+            Tr("Bottle shift (x y z)"));
+        row("##gestureRotation", ini.rotation.data(), 3, -180.0f, 180.0f, "%.0f deg", Tr("Bottle turn (x y z)"));
+        row("##gestureScale", &ini.scale, 1, ft::kGestureScaleMin, ft::kGestureScaleMax, "%.2f", Tr("Bottle size"));
+        float frames = static_cast<float>(ini.frames);
+        if (row("##gestureFrames", &frames, 1, 2.0f, static_cast<float>(ft::kGestureFramesMax), "%.0f",
+                Tr("Clip length (frames)")))
+            ini.frames = static_cast<int>(std::lround(frames));
+        float hand = static_cast<float>(ini.handFrame);
+        if (row("##gestureHand", &hand, 1, 1.0f, static_cast<float>(ini.frames - 1), "%.0f",
+                Tr("Frame the potion is given at")))
+            ini.handFrame = static_cast<int>(std::lround(hand));
+        ini.handFrame = (std::min)(ini.handFrame, ini.frames - 1);
+
+        if (ini.enabled != before.enabled || ini.hideLeftHand != before.hideLeftHand || ini.offset != before.offset ||
+            ini.rotation != before.rotation || ini.scale != before.scale || ini.frames != before.frames ||
+            ini.handFrame != before.handFrame)
+            SetGestureSettings(ini);
+
+        // A try on one follower: the arm up for a while with a bottle in the
+        // fist, nothing given, so the sliders above can be judged.
+        Im::AlignTextToFramePadding();
+        Im::Text("%s", Tr("Try on:"));
+        for (const SharedView &view : ObserveFollowers())
+        {
+            if (!view || view->player)
+                continue;
+            Im::SameLine(0.0f, kCellPadX);
+            if (Im::Button((view->name + "##gestureTry/" + std::to_string(view->id)).c_str(), Im::ImVec2(0.0f, 0.0f)))
+                TryGesture(view->id);
+        }
+        if (Im::Button((std::string(Tr("Save to ini")) + "##gestureSave").c_str(), Im::ImVec2(0.0f, 0.0f)))
+            (void)SaveGestureSettings();
+        Im::SameLine(0.0f, kCellPadX);
+        Im::TextDisabled("%s", Tr("Without saving, the sliders last until the game is closed."));
+    }
 
     // Progression's switch, kept with the save. Off, every follower is as
     // their record has them at once -- skills, attributes, perks and

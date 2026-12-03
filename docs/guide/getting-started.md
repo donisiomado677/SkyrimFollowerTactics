@@ -18,6 +18,11 @@ The following dependencies are required; install versions matching your Skyrim r
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 - [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352)
 
+Optional, for the potion hand-over gesture (a follower reaches out with the bottle in the left hand while still running and fighting). With both installed it plays; without either, potions change hands at once:
+
+- [GP Offset Movement Animation](https://www.nexusmods.com/skyrimspecialedition/mods/110408) (run Nemesis or Pandora after installing it)
+- [Open Animation Replacer](https://www.nexusmods.com/skyrimspecialedition/mods/92109)
+
 Install normally via your preferred mod manager (e.g. [MO2](https://www.nexusmods.com/skyrimspecialedition/mods/6194)).
 
 ## Compatibility

@@ -145,6 +145,8 @@ include(Quality)
 add_library(
     ft_core
     STATIC
+    src/core/Approach.cpp
+    src/core/Gesture.cpp
     src/core/Archive.cpp
     src/core/AttackScore.cpp
     src/core/BagView.cpp
@@ -315,7 +317,11 @@ if(FT_BUILD_PLUGIN)
             src/game/Hits.cpp
             src/game/I18n.cpp
             src/game/Actions.cpp
+            src/game/Approach.cpp
+            src/game/Gesture.cpp
+            src/game/OarCondition.cpp
             src/game/Blows.cpp
+            src/game/CombatArea.cpp
             src/game/Graph.cpp
             src/game/PlayerCast.cpp
             src/game/Tactics.cpp
@@ -341,6 +347,10 @@ if(FT_BUILD_PLUGIN)
             src/game/ui/Skills.cpp
             src/game/ui/Pages.cpp
             src/game/ui/Menu.cpp
+            # Open Animation Replacer's condition API, vendored as its
+            # author asks (extern/OpenAnimationReplacer/README.md).
+            extern/OpenAnimationReplacer/API/OpenAnimationReplacer-ConditionTypes.cpp
+            extern/OpenAnimationReplacer/API/OpenAnimationReplacerAPI-Conditions.cpp
             # Progression (dev/PROGRESSION.md)
             src/progression/game/Actors.cpp
             src/progression/game/Events.cpp
@@ -407,6 +417,16 @@ if(FT_BUILD_PLUGIN)
     endif()
 
     target_include_directories(${PROJECT_NAME} PRIVATE extern/SKSEMenuFramework)
+    # OAR's API: included with <angle brackets>, so its headers' warnings
+    # are not ours; its two sources are quietened the same way.
+    target_include_directories(${PROJECT_NAME} PRIVATE extern/OpenAnimationReplacer)
+    if(MSVC)
+        set_source_files_properties(
+            extern/OpenAnimationReplacer/API/OpenAnimationReplacer-ConditionTypes.cpp
+            extern/OpenAnimationReplacer/API/OpenAnimationReplacerAPI-Conditions.cpp
+            PROPERTIES COMPILE_OPTIONS "/W0;/analyze-"
+        )
+    endif()
 
     target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
     target_link_libraries(

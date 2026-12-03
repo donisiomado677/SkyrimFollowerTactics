@@ -1,0 +1,12 @@
+{
+    "name": "Potion hand-over",
+    "description": "The left arm out with a potion, on GP Offset Movement Animation's offset layer: only while a follower is handing a potion over. Every other use of that layer keeps its own clip.",
+    "priority": 1700000000,
+    "conditions": [
+        {
+            "condition": "FT_HandingOverPotion",
+            "requiredPlugin": "FollowerTactics",
+            "requiredVersion": "0.5.0.0"
+        }
+    ]
+}
