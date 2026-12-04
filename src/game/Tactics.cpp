@@ -8,10 +8,11 @@
 #include "game/Actions.h"
 #include "game/AiScore.h"
 #include "game/Approach.h"
-#include "game/Gesture.h"
 #include "game/Blows.h"
 #include "game/CombatStyles.h"
 #include "game/EffectRows.h"
+#include "game/Gesture.h"
+#include "game/HelpUp.h"
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
@@ -256,7 +257,8 @@ bool MidRequest(const RE::Actor *actor)
     // A follower walking over to hand a potion (game/Approach.h): a cast
     // begun on the way would hold them where they stand.
     // Or reaching out with one (game/Gesture.h).
-    return casting || IsMidBlow(actor) || IsApproaching(actor) || Gesturing(actor);
+    // Or staying by one of the party to raise them (game/HelpUp.h).
+    return casting || IsMidBlow(actor) || IsApproaching(actor) || Gesturing(actor) || IsHelpingUp(actor);
 }
 
 ft::Capabilities RuntimeCapabilities(const RE::Actor *actor)
@@ -444,6 +446,7 @@ void FillTactics(RE::Actor *actor, FollowerView &v, ft::Moment moment)
     v.spells = ScanCastableSpells(actor);
     v.consumables = ScanCarriedConsumables(actor);
     v.givingPotion = IsApproaching(actor) || Gesturing(actor);
+    v.helpingUp = IsHelpingUp(actor);
     v.peers.clear();
     // The party but this page's actor: the player, and the followers near.
     std::vector<RE::Actor *> others;
@@ -1047,6 +1050,7 @@ void Tick()
     // A walk to give a potion is stepped here too, fighting or not: one must
     // not outlive the fight it was for (game/Approach.h).
     TickApproaches(now);
+    TickHelpUps(now);
     TickGestures(now);
 
     // Who is still theirs, and who of those is here. The walk above finds

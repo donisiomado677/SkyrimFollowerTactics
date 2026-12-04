@@ -146,6 +146,7 @@ add_library(
     ft_core
     STATIC
     src/core/Approach.cpp
+    src/core/HelpUp.cpp
     src/core/Gesture.cpp
     src/core/Archive.cpp
     src/core/AttackScore.cpp
@@ -318,6 +319,7 @@ if(FT_BUILD_PLUGIN)
             src/game/I18n.cpp
             src/game/Actions.cpp
             src/game/Approach.cpp
+            src/game/HelpUp.cpp
             src/game/Gesture.cpp
             src/game/OarCondition.cpp
             src/game/Blows.cpp

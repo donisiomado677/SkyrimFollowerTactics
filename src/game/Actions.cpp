@@ -6,6 +6,7 @@
 #include "game/Bag.h"
 #include "game/Blows.h"
 #include "game/Gesture.h"
+#include "game/HelpUp.h"
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
@@ -685,6 +686,12 @@ ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *ac
         if (GestureReady(actor))
             return GiveWithGesture(actor, action.form, target, TacticsSeconds());
         return HandOver(actor, action.form, target);
+    }
+    case ft::Route::HelpUp: {
+        // Within a step or two -- the evaluator fired it only so -- the
+        // helper stays by them for a moment and they stand (game/HelpUp.h).
+        auto *to = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr;
+        return RequestHelpUp(actor, to, ruleIndex, ruleName);
     }
     case ft::Route::ApplyPoison: {
         auto *poison = RE::TESForm::LookupByID<RE::AlchemyItem>(action.form);
