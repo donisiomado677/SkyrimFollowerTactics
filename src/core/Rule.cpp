@@ -48,6 +48,13 @@ double MinimumCooldown(ActionKind action) noexcept
         // one Target blocks every other for this long. Raise it if two
         // seconds still looks like dithering in play.
         return 2.0;
+    case ActionKind::Taunt:
+        // A taunt turns the enemies near for a few seconds and the engine
+        // then chooses again; a second one sooner would be holding them,
+        // not drawing them. 8 s drew the whole fight onto the tank in play
+        // (2026-12-05); 20 s makes it a moment of the fight, not its shape.
+        // Keyed by the action alone (Evaluator.cpp).
+        return 20.0;
     default:
         return 0.0;
     }
@@ -92,6 +99,11 @@ bool IsConsume(ActionKind action) noexcept
 bool IsHelpUp(ActionKind action) noexcept
 {
     return action == ActionKind::HelpUp || action == ActionKind::RunToHelpUp;
+}
+
+bool IsTaunt(ActionKind action) noexcept
+{
+    return action == ActionKind::Taunt;
 }
 
 bool RunsToHelp(ActionKind action) noexcept
@@ -288,6 +300,10 @@ bool IsActionValidFor(ActionTargetKind target, ActionKind action) noexcept
         // never to an enemy or whoever last struck.
         return target == ActionTargetKind::Player || target == ActionTargetKind::Ally ||
                target == ActionTargetKind::Follower;
+    case ActionKind::Taunt:
+        // Around the taunter (Self), one enemy (Enemy, Attacker), or one of
+        // the party to guard (core/Taunt.h). Never a corpse.
+        return target != ActionTargetKind::Corpse;
     case ActionKind::HelpUp:
     case ActionKind::RunToHelpUp:
         // One of the party who can bleed out: the ally the condition
@@ -363,7 +379,8 @@ bool IsActionValidIn(Moment moment, ActionKind action) noexcept
     // Help up is a fight's too: its reach is set only in one, and out of a
     // fight the engine stands the fallen up itself (removed from the idle
     // list 2026-12-06, where it could only ever wait as out of reach).
-    return moment == Moment::Combat || (action != ActionKind::Attack && !IsBlow(action) && !IsHelpUp(action));
+    return moment == Moment::Combat ||
+           (action != ActionKind::Attack && !IsBlow(action) && !IsTaunt(action) && !IsHelpUp(action));
 }
 
 bool IsDamageKindValidFor(PredicateKind predicate, DamageKind kind) noexcept
