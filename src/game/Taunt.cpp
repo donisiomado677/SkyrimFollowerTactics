@@ -244,6 +244,8 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
         ft::PlanTaunt(taunter->GetFormID(), sight.allies, sight.enemies, sight.reach, style.most, aim);
     if (plan.enemies.empty())
         return ActionResult::NoTarget;
+    // One enemy called out is held longer than several drawn at once.
+    const float hold = ft::TauntHoldFor(style, aim.focus);
     const double now = TacticsSeconds();
     const float clock = RE::AITimer::QTimer();
     const RE::ActorHandle us = taunter->GetHandle();
@@ -266,7 +268,7 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
         // As the selector leaves itself after a new pick of its own: the
         // pick, when, and how long to hold it. Its controller's next update
         // sets the target by the engine's own setter.
-        FieldF(selector, addr::kSelectorHold) = style.holdSeconds;
+        FieldF(selector, addr::kSelectorHold) = hold;
         FieldF(selector, addr::kSelectorChosenAt) = clock;
         Field32(selector, addr::kSelectorTarget) = us.native_handle();
 
@@ -278,7 +280,7 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
         t.before = before;
         t.distance = taunter->GetPosition().GetDistance(enemy->GetPosition());
         t.at = now;
-        t.hold = style.holdSeconds;
+        t.hold = hold;
         g_turned.erase(
             std::remove_if(g_turned.begin(), g_turned.end(), [&](const Turned &o) { return o.enemyId == id; }),
             g_turned.end());
@@ -288,7 +290,7 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
     }
     if (turned == 0)
         return ActionResult::NoTarget;
-    StartGlow(taunter, style.holdSeconds, now);
+    StartGlow(taunter, hold, now);
 
     // The price, paid once for the shout, however many it turned.
     const ft::Stat stamina = ReadStat(taunter, RE::ActorValue::kStamina);
@@ -304,7 +306,7 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
                                                                     : "around");
     fields.emplace_back("outcome", "taunted");
     fields.emplace_back("turned", turned);
-    fields.emplace_back("holdS", static_cast<double>(style.holdSeconds));
+    fields.emplace_back("holdS", static_cast<double>(hold));
     fields.emplace_back("staminaPaid", static_cast<double>(paid));
     log::actions.event(log::Level::Info, "rule.resolved", taunter, fields,
                        "{} rule {} \"{}\": taunt{} turned {} for {:.0f} s ({:.0f} stamina): {}", Describe(taunter),
@@ -312,7 +314,7 @@ ActionResult RequestTaunt(RE::Actor *taunter, ft::ActorId target, int ruleIndex,
                        aim.focus == ft::TauntFocus::Enemy   ? fmt::format(" at {:08X}", aim.who)
                        : aim.focus == ft::TauntFocus::Guard ? fmt::format(" guarding {:08X}", aim.who)
                                                             : std::string{},
-                       turned, style.holdSeconds, paid, said);
+                       turned, hold, paid, said);
     g_sights.erase(it);
     return ActionResult::Performed;
 }

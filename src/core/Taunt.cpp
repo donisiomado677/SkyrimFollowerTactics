@@ -11,9 +11,15 @@ TauntStyle TauntStyle::Clamped() const noexcept
     s.reach = std::clamp(s.reach, kReachMin, kReachMax);
     s.most = std::clamp(s.most, kMostMin, kMostMax);
     s.holdSeconds = std::clamp(s.holdSeconds, kHoldMin, kHoldMax);
+    s.singleHoldSeconds = std::clamp(s.singleHoldSeconds, kHoldMin, kHoldMax);
     s.staminaCost = std::clamp(s.staminaCost, kCostMin, kCostMax);
     s.letGoDistance = std::max(s.letGoDistance, s.reach);
     return s;
+}
+
+float TauntHoldFor(const TauntStyle &style, TauntFocus focus) noexcept
+{
+    return focus == TauntFocus::Enemy ? style.singleHoldSeconds : style.holdSeconds;
 }
 
 TauntAim AimTaunt(ActorId self, ActorId target, std::span<const ActorView> allies, std::span<const ActorView> enemies)

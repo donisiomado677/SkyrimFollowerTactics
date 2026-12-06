@@ -32,17 +32,24 @@ namespace ft
 // The tuning a player can change one day (a Settings page, a follower's
 // traits); the defaults are the ones decided 2026-12-04, the cap and the
 // cooldown lowered after play on 2026-12-05 (three a taunt every 8 s drew
-// the whole fight).
+// the whole fight), and the cap and the holds set again 2026-12-06 with
+// the cooldown at 20 s: three for 4 s each, or one alone for 8 s.
 struct TauntStyle
 {
     // How near an enemy must be to hear it: about a room's width.
     float reach{800.0f};
-    // How many enemies one taunt turns at most.
-    int most{2};
+    // How many enemies a taunt at no one enemy turns at most: around the
+    // taunter, or off one of the party they guard.
+    int most{3};
     // How long each turned enemy's selector holds the taunter before it
     // chooses again by its own score. The engine's own hold after a new
-    // choice is 3 s.
-    float holdSeconds{5.0f};
+    // choice is 3 s. Several drawn at once are held this long each.
+    float holdSeconds{4.0f};
+    // One enemy called out alone (a taunt aimed at an Enemy or Attacker)
+    // is held longer: the taunt is narrower, so it is stronger. Decided
+    // 2026-12-06: 8 s for one against 4 s each for up to three, where
+    // every taunt had been 5 s for up to two.
+    float singleHoldSeconds{8.0f};
     // What a taunt costs: this share of the taunter's maximum stamina.
     float staminaCost{0.20f};
     // An enemy this far from the taunter while the hold lasts is let go:
@@ -57,6 +64,11 @@ struct TauntStyle
     [[nodiscard]] TauntStyle Clamped() const noexcept;
     [[nodiscard]] bool operator==(const TauntStyle &) const = default;
 };
+
+enum class TauntFocus : std::uint8_t;
+// How long a taunt of this focus holds each enemy it turns
+// (TauntStyle::singleHoldSeconds for one enemy, holdSeconds otherwise).
+[[nodiscard]] float TauntHoldFor(const TauntStyle &style, TauntFocus focus) noexcept;
 
 // Why a taunt turns no one, or Turns when it turns someone.
 enum class TauntWhy : std::uint8_t

@@ -87,8 +87,9 @@ TEST_CASE("a taunt turns those pressing the party first, then the nearest, a few
     REQUIRE(plan.why == TauntWhy::Turns);
     REQUIRE(plan.enemies == std::vector<ActorId>{kBandit, kArcher, kWolf});
     REQUIRE(Plan(s, 1).enemies == std::vector<ActorId>{kBandit});
-    // The default: two, so one taunt does not draw the whole fight.
-    REQUIRE(Plan(s, TauntStyle{}.most).enemies == std::vector<ActorId>{kBandit, kArcher});
+    // The default: three at most, held a short while each (TauntStyle).
+    REQUIRE(Plan(s, TauntStyle{}.most).enemies == std::vector<ActorId>{kBandit, kArcher, kWolf});
+    REQUIRE(Plan(s, 2).enemies == std::vector<ActorId>{kBandit, kArcher});
 }
 
 TEST_CASE("a taunt leaves alone those already on the taunter, out of reach, unknown or out of sight", "[taunt]")
@@ -176,14 +177,27 @@ TEST_CASE("the taunt style keeps its numbers in range", "[taunt]")
     wild.reach = 50000.0f;
     wild.most = 0;
     wild.holdSeconds = 60.0f;
+    wild.singleHoldSeconds = 0.0f;
     wild.staminaCost = -1.0f;
     wild.letGoDistance = 10.0f;
     const TauntStyle s = wild.Clamped();
     REQUIRE(s.reach == TauntStyle::kReachMax);
     REQUIRE(s.most == TauntStyle::kMostMin);
     REQUIRE(s.holdSeconds == TauntStyle::kHoldMax);
+    REQUIRE(s.singleHoldSeconds == TauntStyle::kHoldMin);
     REQUIRE(s.staminaCost == TauntStyle::kCostMin);
     REQUIRE(s.letGoDistance == s.reach);
+}
+
+TEST_CASE("one enemy called out is held longer than several drawn at once", "[taunt]")
+{
+    const TauntStyle style;
+    REQUIRE(TauntHoldFor(style, TauntFocus::Enemy) == style.singleHoldSeconds);
+    REQUIRE(TauntHoldFor(style, TauntFocus::Around) == style.holdSeconds);
+    REQUIRE(TauntHoldFor(style, TauntFocus::Guard) == style.holdSeconds);
+    REQUIRE(style.singleHoldSeconds > style.holdSeconds);
+    // The narrow taunt turns one; the wide ones a few, never more than the style says.
+    REQUIRE(style.most > 1);
 }
 
 TEST_CASE("a taunt is aimed by the rule's target: around, one enemy, or one of the party", "[taunt]")

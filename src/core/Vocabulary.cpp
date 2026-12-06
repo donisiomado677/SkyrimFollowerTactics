@@ -698,9 +698,10 @@ std::string_view Describe(ActionKind v) noexcept
         return Tr("Runs over to them through the fight, then raises them from bleedout with 30% of their health. "
                   "Costs some stamina; once a fight each.");
     case ActionKind::Taunt:
-        return Tr("Draws the enemies near onto them for a few seconds, those pressing the party first; aimed at an "
-                  "enemy, that one alone; aimed at one of the party, those on them or on whoever is helping them "
-                  "up. Then the enemies choose again by themselves. Costs some stamina.");
+        return Tr("Self: up to 3 enemies, 4 s\n"
+                  "Enemy, Attacker: 1 enemy, 8 s\n"
+                  "Ally, Player, Follower: up to 3 enemies on them, 4 s\n"
+                  "20% stamina, 20 s cooldown");
     case ActionKind::HelpUp:
         return Tr("Raises them from bleedout when a step or two away, with 30% of their health. Costs some stamina; "
                   "once a fight each.");

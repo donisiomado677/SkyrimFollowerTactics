@@ -313,7 +313,7 @@
   "Any food carried that applies a buff.": "Any food carried that applies a buff.",
   "Handed over when close enough; the one given to takes it at once.": "Handed over when close enough; the one given to takes it at once.",
   "Runs over to them through the fight, then raises them from bleedout with 30% of their health. Costs some stamina; once a fight each.": "Runs over to them through the fight, then raises them from bleedout with 30% of their health. Costs some stamina; once a fight each.",
-  "Draws the enemies near onto them for a few seconds, those pressing the party first; aimed at an enemy, that one alone; aimed at one of the party, those on them or on whoever is helping them up. Then the enemies choose again by themselves. Costs some stamina.": "Draws the enemies near onto them for a few seconds, those pressing the party first; aimed at an enemy, that one alone; aimed at one of the party, those on them or on whoever is helping them up. Then the enemies choose again by themselves. Costs some stamina.",
+  "Self: up to 3 enemies, 4 s\nEnemy, Attacker: 1 enemy, 8 s\nAlly, Player, Follower: up to 3 enemies on them, 4 s\n20% stamina, 20 s cooldown": "Self: up to 3 enemies, 4 s\nEnemy, Attacker: 1 enemy, 8 s\nAlly, Player, Follower: up to 3 enemies on them, 4 s\n20% stamina, 20 s cooldown",
   "Raises them from bleedout when a step or two away, with 30% of their health. Costs some stamina; once a fight each.": "Raises them from bleedout when a step or two away, with 30% of their health. Costs some stamina; once a fight each.",
   "Equip until replaced by player or another rule": "Equip until replaced by player or another rule",
   "Weapon": "Weapon",
