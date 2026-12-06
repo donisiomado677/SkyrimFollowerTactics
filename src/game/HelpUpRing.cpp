@@ -1,0 +1,177 @@
+#include "game/HelpUpRing.h"
+
+#include "game/Log.h"
+
+#include <SKSEMenuFramework.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <mutex>
+#include <numbers>
+
+namespace ft::game
+{
+namespace
+{
+
+namespace Im = ImGuiMCP;
+namespace Draw = ImGuiMCP::ImDrawListManager;
+
+// One ring: whose attempt, over whom, and how full. `at` is the point over
+// the fallen's head in the world, read on the game thread each tick -- one
+// bleeding out stays where they fell -- so the callback, which may run on
+// another thread, never touches an actor: it only projects a point.
+struct Ring
+{
+    std::uint32_t helperId{0};
+    RE::ActorHandle target;
+    RE::NiPoint3 at;
+    float progress{0.0f};
+    // The callback's own: the fill as drawn, eased toward `progress` so a
+    // ring told twice a second does not move in steps, and how long shown.
+    float drawn{0.0f};
+    float age{0.0f};
+};
+
+constexpr std::size_t kSlots = 8;
+std::mutex g_lock;
+std::array<Ring, kSlots> g_rings;
+
+// How far above the head, in game units.
+constexpr float kAbove = 30.0f;
+
+RE::NiPoint3 PointOver(RE::Actor *actor)
+{
+    RE::NiPoint3 point = actor->GetPosition();
+    point.z += 60.0f; // where the head of one kneeling is, about, without a skeleton
+    if (auto *model = actor->Get3D())
+        if (auto *head = model->GetObjectByName("NPC Head [Head]"))
+            point = head->world.translate;
+    point.z += kAbove;
+    return point;
+}
+
+RE::NiCamera *CameraUnder(RE::NiAVObject *object)
+{
+    if (!object)
+        return nullptr;
+    if (auto *camera = netimmerse_cast<RE::NiCamera *>(object))
+        return camera;
+    if (auto *node = object->AsNode())
+        for (const auto &child : node->GetChildren())
+            if (auto *camera = CameraUnder(child.get()))
+                return camera;
+    return nullptr;
+}
+
+void __stdcall Render()
+{
+    auto *ui = RE::UI::GetSingleton();
+    if (!ui || ui->GameIsPaused() || SKSEMenuFramework::IsAnyBlockingWindowOpened())
+        return;
+    auto *player = RE::PlayerCamera::GetSingleton();
+    auto *camera = CameraUnder(player ? player->cameraRoot.get() : nullptr);
+    if (!camera)
+        return;
+    const Im::ImGuiIO *io = Im::GetIO();
+    const Im::ImVec2 display = io->DisplaySize;
+    const float dt = std::isfinite(io->DeltaTime) ? std::clamp(io->DeltaTime, 0.0f, 0.1f) : 0.0f;
+    const float scale = std::clamp(display.y / 1080.0f, 0.65f, 2.5f);
+    Im::ImDrawList *draw = Im::GetForegroundDrawList();
+
+    std::lock_guard lock(g_lock);
+    for (Ring &ring : g_rings)
+    {
+        if (ring.helperId == 0)
+            continue;
+        ring.age += dt;
+        ring.drawn += (ring.progress - ring.drawn) * (std::min)(1.0f, dt * 8.0f);
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        if (!RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, camera->GetRuntimeData2().port,
+                                              ring.at, x, y, z, 1e-5f) ||
+            !std::isfinite(x) || !std::isfinite(y) || z <= 0.0f || x < 0.02f || x > 0.98f || y < 0.03f || y > 0.97f)
+            continue;
+        // In over a fifth of a second, from a little smaller.
+        const float in = std::clamp(ring.age / 0.2f, 0.0f, 1.0f);
+        const float radius = 20.0f * scale * (0.7f + 0.3f * in);
+        const float thick = 4.5f * scale;
+        const Im::ImVec2 centre{x * display.x, (1.0f - y) * display.y};
+        const auto alpha = [in](float of) { return static_cast<int>(of * in); };
+        Draw::AddCircle(draw, centre, radius, IM_COL32(0, 0, 0, alpha(120.0f)), 48, thick + 2.5f * scale);
+        Draw::AddCircle(draw, centre, radius, IM_COL32(255, 255, 255, alpha(70.0f)), 48, thick);
+        const float fill = std::clamp(ring.drawn, 0.0f, 1.0f);
+        if (fill > 0.005f)
+        {
+            const float from = -std::numbers::pi_v<float> / 2.0f;
+            Draw::PathArcTo(draw, centre, radius, from, from + 2.0f * std::numbers::pi_v<float> * fill, 48);
+            Draw::PathStroke(draw, IM_COL32(240, 214, 150, alpha(235.0f)), 0, thick);
+        }
+    }
+}
+
+} // namespace
+
+void InstallHelpUpRings()
+{
+    if (!SKSEMenuFramework::IsInstalled())
+        return;
+    // Kept for the life of the process: the framework calls it each frame.
+    static const auto *element = SKSEMenuFramework::AddHudElement(Render);
+    log::plugin.info("help up: our own ring registered with the menu framework{}",
+                     element ? "" : " (no element returned)");
+}
+
+void ShowHelpUpRing(RE::Actor *helper, RE::Actor *target)
+{
+    if (!helper || !target)
+        return;
+    std::lock_guard lock(g_lock);
+    const std::uint32_t id = helper->GetFormID();
+    Ring *slot = nullptr;
+    for (Ring &ring : g_rings)
+        if (ring.helperId == id)
+            slot = &ring;
+    if (!slot)
+        for (Ring &ring : g_rings)
+            if (ring.helperId == 0)
+            {
+                slot = &ring;
+                break;
+            }
+    if (!slot)
+        return;
+    *slot = Ring{};
+    slot->helperId = id;
+    slot->target = target->GetHandle();
+    slot->at = PointOver(target);
+}
+
+void UpdateHelpUpRing(std::uint32_t helperId, float progress)
+{
+    std::lock_guard lock(g_lock);
+    for (Ring &ring : g_rings)
+        if (ring.helperId == helperId && helperId != 0)
+        {
+            ring.progress = std::clamp(progress, 0.0f, 1.0f);
+            if (const auto target = ring.target.get())
+                ring.at = PointOver(target.get());
+        }
+}
+
+void HideHelpUpRing(std::uint32_t helperId)
+{
+    std::lock_guard lock(g_lock);
+    for (Ring &ring : g_rings)
+        if (ring.helperId == helperId)
+            ring = Ring{};
+}
+
+void HideAllHelpUpRings()
+{
+    std::lock_guard lock(g_lock);
+    for (Ring &ring : g_rings)
+        ring = Ring{};
+}
+
+} // namespace ft::game

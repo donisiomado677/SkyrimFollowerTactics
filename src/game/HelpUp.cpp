@@ -4,6 +4,7 @@
 #include "game/Approach.h"
 #include "game/CombatArea.h"
 #include "game/HelpUpPrompt.h"
+#include "game/HelpUpRing.h"
 #include "game/Log.h"
 #include "game/Sensors.h"
 #include "game/Settings.h"
@@ -84,14 +85,18 @@ float DistanceBetween(RE::Actor *a, RE::Actor *b)
 void PresentHelpUpBegin(RE::Actor *helper, RE::Actor *target)
 {
     ShowHelpUpPrompt(helper, target);
+    ShowHelpUpRing(helper, target);
 }
 void PresentHelpUpProgress(const Attempt &attempt, double now, const ft::HelpUpStyle &style)
 {
-    UpdateHelpUpPrompt(attempt.helperId, ft::HelpUpProgress(attempt.state, now, style));
+    const float progress = ft::HelpUpProgress(attempt.state, now, style);
+    UpdateHelpUpPrompt(attempt.helperId, progress);
+    UpdateHelpUpRing(attempt.helperId, progress);
 }
 void PresentHelpUpEnd(const Attempt &attempt, [[maybe_unused]] bool raised)
 {
     HideHelpUpPrompt(attempt.helperId);
+    HideHelpUpRing(attempt.helperId);
 }
 
 // The health at which the engine stands `target` up: the record's own where
@@ -370,6 +375,7 @@ void EndAllHelpUps(const char *why)
 void ResetHelpUps()
 {
     HideAllHelpUpPrompts();
+    HideAllHelpUpRings();
     g_attempts.clear();
     g_rests.clear();
     g_raised.clear();

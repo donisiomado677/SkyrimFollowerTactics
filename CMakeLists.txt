@@ -321,6 +321,7 @@ if(FT_BUILD_PLUGIN)
             src/game/Approach.cpp
             src/game/HelpUp.cpp
             src/game/HelpUpPrompt.cpp
+            src/game/HelpUpRing.cpp
             src/game/Taunt.cpp
             src/game/Blows.cpp
             src/game/CombatArea.cpp
