@@ -182,13 +182,16 @@ TEST_CASE("what the idle list has no use for is invalid in it, and only in it", 
     REQUIRE(IsActionTargetValidIn(Moment::Idle, ActionTargetKind::Corpse));
     REQUIRE(IsActionTargetValidIn(Moment::Combat, ActionTargetKind::Enemy));
 
-    for (const auto action : {ActionKind::Attack, ActionKind::PowerAttack, ActionKind::Bash, ActionKind::PowerBash})
+    for (const auto action : {ActionKind::Attack, ActionKind::PowerAttack, ActionKind::Bash, ActionKind::PowerBash,
+                              ActionKind::HelpUp, ActionKind::RunToHelpUp})
     {
         REQUIRE_FALSE(IsActionValidIn(Moment::Idle, action));
         REQUIRE(IsActionValidIn(Moment::Combat, action));
     }
     REQUIRE(IsActionValidIn(Moment::Idle, ActionKind::CastSpell));
     REQUIRE(IsActionValidIn(Moment::Idle, ActionKind::EquipArmor));
+    // A potion is handed over out of a fight as in one.
+    REQUIRE(IsActionValidIn(Moment::Idle, ActionKind::GivePotion));
 }
 
 TEST_CASE("an idle rule of what the list has no use for reports an invalid condition", "[idle]")

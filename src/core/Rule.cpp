@@ -360,7 +360,10 @@ Layer LayerOf(Moment list, PredicateKind predicate) noexcept
 
 bool IsActionValidIn(Moment moment, ActionKind action) noexcept
 {
-    return moment == Moment::Combat || (action != ActionKind::Attack && !IsBlow(action));
+    // Help up is a fight's too: its reach is set only in one, and out of a
+    // fight the engine stands the fallen up itself (removed from the idle
+    // list 2026-12-06, where it could only ever wait as out of reach).
+    return moment == Moment::Combat || (action != ActionKind::Attack && !IsBlow(action) && !IsHelpUp(action));
 }
 
 bool IsDamageKindValidFor(PredicateKind predicate, DamageKind kind) noexcept
