@@ -1431,6 +1431,8 @@ const char *Explain(Verdict v, ActionKind action) noexcept
     case Verdict::TooTired:
         if (IsTaunt(action))
             return N_("too tired to taunt");
+        if (IsHelpUp(action))
+            return N_("too tired to help them up");
         return ToString(v);
 
     case Verdict::OutOfReach:
@@ -1539,7 +1541,7 @@ const char *ToString(Verdict v) noexcept
     case Verdict::HelpedThisFight:
         return N_("already helped up once this fight");
     case Verdict::TooTired:
-        return N_("too tired to help them up");
+        return N_("too tired");
     case Verdict::NoEnemyNear:
         return N_("no enemy near enough to taunt");
     case Verdict::AllOnUs:
