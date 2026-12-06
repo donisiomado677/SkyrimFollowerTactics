@@ -431,7 +431,7 @@ const char *ToString(ActionResult r) noexcept
     case ActionResult::NoTarget:
         return "the action needs a target and there is no one for it";
     case ActionResult::CannotReach:
-        return "too far to hand it over, and the giver could not be drawn to them";
+        return "too far, and they could not be drawn over through the fight";
     }
     return "?";
 }
