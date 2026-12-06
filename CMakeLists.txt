@@ -320,6 +320,7 @@ if(FT_BUILD_PLUGIN)
             src/game/Actions.cpp
             src/game/Approach.cpp
             src/game/HelpUp.cpp
+            src/game/HelpUpPrompt.cpp
             src/game/Taunt.cpp
             src/game/Blows.cpp
             src/game/CombatArea.cpp
@@ -414,6 +415,10 @@ if(FT_BUILD_PLUGIN)
     endif()
 
     target_include_directories(${PROJECT_NAME} PRIVATE extern/SKSEMenuFramework)
+    # SkyPrompt's API (MIT, extern/SkyPrompt/LICENSE): one header, committed,
+    # that finds SkyPrompt.dll at run time through GetProcAddress -- nothing
+    # to link, and nothing happens without it (game/HelpUpPrompt.h).
+    target_include_directories(${PROJECT_NAME} PRIVATE extern/SkyPrompt)
 
     target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
     target_link_libraries(

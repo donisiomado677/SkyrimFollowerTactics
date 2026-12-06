@@ -6,9 +6,9 @@
 // gives -- and never below the engine's own threshold for standing them
 // up, which a record may set higher. Vanilla bleedout itself is left as it
 // is; this only ends it sooner. The price is the helper's: they must stay by
-// the fallen, not knocked about, for a moment (1.5 s), fighting on all the
+// the fallen, not knocked about, for a moment (3 s), fighting on all the
 // while within a small circle about them; a stagger or being pushed away
-// starts that moment again, and after a while (4 s) the attempt is given
+// starts that moment again, and after a while (6 s) the attempt is given
 // up. Only a raise succeeds pays: a share of the helper's stamina, the
 // engine's own value, so a stamina overhaul's exhaustion comes along with
 // it. Once a fight per one raised. No Skyrim.
@@ -27,10 +27,13 @@ struct HelpUpStyle
     // How close the fallen must be: a step or two. Within it the rule
     // fires and the helper stays; further, it waits.
     float reach{200.0f};
-    // How long the helper must stay by them, not knocked about, in one go.
-    double holdSeconds{1.5};
-    // How long an attempt may take in all before it is given up.
-    double maxSeconds{4.0};
+    // How long the helper must stay by them, not knocked about, in one go
+    // (3 s since 2026-12-06, when a ring over the fallen began to show it;
+    // 1.5 s before).
+    double holdSeconds{3.0};
+    // How long an attempt may take in all before it is given up: twice the
+    // moment, so one knock in it can still end in a raise.
+    double maxSeconds{6.0};
     // What a raise costs the helper: this share of their maximum stamina,
     // paid on success. Zero is free.
     float staminaCost{0.30f};
@@ -112,6 +115,12 @@ struct HelpUpSeen
 // again rather than ending the attempt, and only the time allowed does.
 [[nodiscard]] HelpUpEnd AdvanceHelpUp(HelpUpState &state, const HelpUpSeen &seen, double now,
                                       const HelpUpStyle &style) noexcept;
+
+// How far the moment by them has come, 0 to 1, for the look of it (a ring
+// over the fallen filling as the helper stays): nothing while still running
+// over or while the last step was a broken one, else the share of
+// `holdSeconds` stood so far. A moment of no length is always full.
+[[nodiscard]] float HelpUpProgress(const HelpUpState &state, double now, const HelpUpStyle &style) noexcept;
 
 // The health at which the engine stands someone up from bleedout: their
 // own value where the record overrides it (an NPC's Bleedout Override),

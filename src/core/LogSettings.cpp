@@ -60,6 +60,17 @@ IniSettings ParseIniSettings(std::string_view text, std::vector<std::string> &no
             settings.language = value == "auto" ? std::string{} : std::string(value);
             continue;
         }
+        if (section == "Interface" && key == "helpUpRing")
+        {
+            if (IsTrue(value))
+                settings.helpUpRing = true;
+            else if (IsFalse(value))
+                settings.helpUpRing = false;
+            else
+                notes.push_back("helpUpRing \"" + std::string(value) + "\" is not true or false -- using " +
+                                (settings.helpUpRing ? "true" : "false"));
+            continue;
+        }
         if (section != "Log")
             continue;
 

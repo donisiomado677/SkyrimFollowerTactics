@@ -3,6 +3,7 @@
 #include "core/I18n.h"
 #include "game/Approach.h"
 #include "game/CombatArea.h"
+#include "game/HelpUpPrompt.h"
 #include "game/Log.h"
 #include "game/Sensors.h"
 #include "game/Settings.h"
@@ -75,15 +76,22 @@ float DistanceBetween(RE::Actor *a, RE::Actor *b)
     return a && b ? a->GetPosition().GetDistance(b->GetPosition()) : 0.0f;
 }
 
-// The look of it, still to come: a clip of the helper leaning down to the
-// fallen, to play for the moment they hold (HelpUpStyle::holdSeconds) and
-// stop when it ends. Called once each, at the start and at the end; they do
-// nothing yet, so an attempt raises with no gesture at all.
-void PresentHelpUpBegin([[maybe_unused]] RE::Actor *helper, [[maybe_unused]] RE::Actor *target)
+// The look of it: a ring over the fallen, filling for the moment the helper
+// holds (game/HelpUpPrompt.h). A clip of the helper leaning down was tried
+// and set aside (2026-12-06): a full-body clip in a fight is cut by the
+// first blow or refused by the graph. Called once at the start, each tick
+// while it lasts, and once at the end, however it ended.
+void PresentHelpUpBegin(RE::Actor *helper, RE::Actor *target)
 {
+    ShowHelpUpPrompt(helper, target);
 }
-void PresentHelpUpEnd([[maybe_unused]] RE::Actor *helper, [[maybe_unused]] bool raised)
+void PresentHelpUpProgress(const Attempt &attempt, double now, const ft::HelpUpStyle &style)
 {
+    UpdateHelpUpPrompt(attempt.helperId, ft::HelpUpProgress(attempt.state, now, style));
+}
+void PresentHelpUpEnd(const Attempt &attempt, [[maybe_unused]] bool raised)
+{
+    HideHelpUpPrompt(attempt.helperId);
 }
 
 // The health at which the engine stands `target` up: the record's own where
@@ -212,6 +220,7 @@ bool Step(Attempt &attempt, double now)
         // Kept aimed: put back if anything turned it off.
         if (helper && target)
             DrawInCombat(helper, target, kHoldRadius);
+        PresentHelpUpProgress(attempt, now, style);
         return false;
     }
     if (helper)
@@ -230,7 +239,7 @@ bool Step(Attempt &attempt, double now)
         std::erase_if(g_rests, [&](const Rest &r) { return r.helperId == attempt.helperId; });
         g_rests.push_back({attempt.helperId, now + style.restSeconds});
     }
-    PresentHelpUpEnd(helper, end == ft::HelpUpEnd::Raised);
+    PresentHelpUpEnd(attempt, end == ft::HelpUpEnd::Raised);
     Report(attempt, helper, end, now, paid);
     return true;
 }
@@ -349,7 +358,7 @@ void EndAllHelpUps(const char *why)
         const auto helper = attempt.helper.get();
         if (helper)
             ReleaseDraw(helper.get());
-        PresentHelpUpEnd(helper.get(), false);
+        PresentHelpUpEnd(attempt, false);
         Report(attempt, helper.get(), ft::HelpUpEnd::Abandoned, now, Paid{});
     }
     if (!g_attempts.empty())
@@ -360,6 +369,7 @@ void EndAllHelpUps(const char *why)
 
 void ResetHelpUps()
 {
+    HideAllHelpUpPrompts();
     g_attempts.clear();
     g_rests.clear();
     g_raised.clear();

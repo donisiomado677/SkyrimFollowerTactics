@@ -66,6 +66,11 @@ foreach ($flavour in @(
     $translations = Join-Path $plugins 'FollowerTactics\Translations'
     New-Item -ItemType Directory -Force $translations | Out-Null
     Copy-Item (Join-Path $root 'assets\Translations\*.json') $translations
+    # The help up ring's own SkyPrompt theme (game/HelpUpPrompt.cpp), where
+    # SkyPrompt looks for themes; unread without SkyPrompt.
+    $themes = Join-Path $plugins 'SkyPrompt\themes'
+    New-Item -ItemType Directory -Force $themes | Out-Null
+    Copy-Item (Join-Path $root 'assets\SkyPrompt\themes\*.json') $themes
     Copy-Item $readme, (Join-Path $root 'LICENSE') $stage
     if ($flavour.Notes) { Set-Content -Path (Join-Path $stage 'TEST-BUILD.txt') -Value $flavour.Notes -Encoding UTF8 }
 

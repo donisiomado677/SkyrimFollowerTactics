@@ -1,0 +1,32 @@
+{
+  "name": "Follower Tactics - Help up",
+  "description": "The ring over one of the party being helped up: smaller than SkyPrompt's default, centred over the head. Asked for by Follower Tactics for its own prompts only.",
+  "author": "Follower Tactics",
+  "version": "1.0.0",
+
+  "n_max_buttons": 1,
+  "marginX": 40.0,
+  "marginY": 0.0,
+  "xPercent": 0.5,
+  "yPercent": 0.5,
+  "attachedOffsetX": 15.0,
+  "attachedOffsetY": 30.0,
+  "attachedFixedSize": true,
+  "prompt_size": 30.0,
+  "icon2font_ratio": 1.0,
+  "linespacing": 0.267,
+  "progress_speed": 0.552,
+  "fadeSpeed": 0.02,
+
+  "font_name": "Jost-Regular.ttf",
+  "font_shadow": 0.2,
+  "prompt_alignment": "vertical",
+  "prompt_order": "icon-first",
+  "prompt_pivot": "center",
+
+  "special_effect": 0,
+  "special_integers": [],
+  "special_strings": [],
+  "special_floats": [],
+  "special_bools": []
+}

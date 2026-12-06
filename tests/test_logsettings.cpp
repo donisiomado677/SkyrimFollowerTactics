@@ -109,3 +109,16 @@ TEST_CASE("the panel's language, or auto for the game's", "[ini]")
     // Only under its own section.
     REQUIRE(Parse("[Log]\nlanguage = zh-CN\n", notes).language.empty());
 }
+
+TEST_CASE("the help up ring is on unless the ini turns it off", "[ini]")
+{
+    std::vector<std::string> notes;
+    REQUIRE(Parse("", notes).helpUpRing);
+    REQUIRE_FALSE(Parse("[Interface]\nhelpUpRing = false\n", notes).helpUpRing);
+    REQUIRE(Parse("[Interface]\nhelpUpRing = on\n", notes).helpUpRing);
+    // Only under its own section.
+    REQUIRE(Parse("[Log]\nhelpUpRing = false\n", notes).helpUpRing);
+    // A value that does not read is said, and the default stands.
+    REQUIRE(Parse("[Interface]\nhelpUpRing = maybe\n", notes).helpUpRing);
+    REQUIRE(notes.size() == 1);
+}

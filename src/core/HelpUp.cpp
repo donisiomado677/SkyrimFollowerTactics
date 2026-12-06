@@ -129,6 +129,15 @@ HelpUpEnd AdvanceHelpUp(HelpUpState &state, const HelpUpSeen &seen, double now, 
     return HelpUpEnd::None;
 }
 
+float HelpUpProgress(const HelpUpState &state, double now, const HelpUpStyle &style) noexcept
+{
+    if (state.walking || !state.clear)
+        return 0.0f;
+    if (style.holdSeconds <= 0.0)
+        return 1.0f;
+    return static_cast<float>(std::clamp((now - state.heldSince) / style.holdSeconds, 0.0, 1.0));
+}
+
 float BleedoutThreshold(bool overridden, float overrideHealth, float defaultShare, float maxHealth) noexcept
 {
     if (overridden)

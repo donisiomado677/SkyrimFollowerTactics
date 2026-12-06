@@ -56,7 +56,14 @@ Verdict Why(const Snapshot &s, ActionKind kind = ActionKind::HelpUp)
     return d.Fired() ? Verdict::Fired : trace.at(0);
 }
 
-constexpr HelpUpStyle kStyle{};
+// The timings these tests were written against (1.5 s by them, 4 s in all),
+// pinned so a change of the defaults does not move every number below.
+constexpr HelpUpStyle kStyle = [] {
+    HelpUpStyle s;
+    s.holdSeconds = 1.5;
+    s.maxSeconds = 4.0;
+    return s;
+}();
 
 HelpUpSeen ByThem(float distance = 120.0f)
 {
@@ -362,4 +369,44 @@ TEST_CASE("what broke the moment is counted once per break", "[helpup]")
     REQUIRE(AdvanceHelpUp(state, knocked, 3.5, kStyle) == HelpUpEnd::None);
     REQUIRE(state.knocks == 2);
     REQUIRE(state.strays == 1);
+}
+
+TEST_CASE("the ring over the fallen fills with the moment by them", "[helpup]")
+{
+    HelpUpState state = BeginHelpUp(0.0, kStyle);
+    REQUIRE(HelpUpProgress(state, 0.0, kStyle) == 0.0f);
+    REQUIRE(AdvanceHelpUp(state, ByThem(), 0.75, kStyle) == HelpUpEnd::None);
+    REQUIRE(HelpUpProgress(state, 0.75, kStyle) == Catch::Approx(0.5f));
+
+    // A knock empties it, and it fills again from the knock.
+    HelpUpSeen knocked = ByThem();
+    knocked.helperKnocked = true;
+    REQUIRE(AdvanceHelpUp(state, knocked, 1.0, kStyle) == HelpUpEnd::None);
+    REQUIRE(HelpUpProgress(state, 1.0, kStyle) == 0.0f);
+    REQUIRE(AdvanceHelpUp(state, ByThem(), 1.5, kStyle) == HelpUpEnd::None);
+    REQUIRE(HelpUpProgress(state, 1.5, kStyle) == Catch::Approx(1.0f / 3.0f));
+
+    // Never past full, and full at once for a moment of no length.
+    REQUIRE(HelpUpProgress(state, 9.0, kStyle) == 1.0f);
+    HelpUpStyle instant = kStyle;
+    instant.holdSeconds = 0.0;
+    REQUIRE(HelpUpProgress(state, 1.5, instant) == 1.0f);
+}
+
+TEST_CASE("running over, the ring stays empty until they arrive", "[helpup]")
+{
+    HelpUpState state = BeginHelpUp(0.0, kStyle, 800.0f, true);
+    REQUIRE(AdvanceHelpUp(state, ByThem(600.0f), 1.0, kStyle) == HelpUpEnd::None);
+    REQUIRE(HelpUpProgress(state, 1.0, kStyle) == 0.0f);
+    REQUIRE(AdvanceHelpUp(state, ByThem(150.0f), 2.0, kStyle) == HelpUpEnd::None);
+    REQUIRE(HelpUpProgress(state, 2.0, kStyle) == 0.0f);
+    REQUIRE(HelpUpProgress(state, 2.75, kStyle) == Catch::Approx(0.5f));
+}
+
+TEST_CASE("a help up by default is a 3 s moment in 6 s", "[helpup]")
+{
+    constexpr HelpUpStyle defaults{};
+    REQUIRE(defaults.holdSeconds == 3.0);
+    REQUIRE(defaults.maxSeconds == 6.0);
+    REQUIRE(defaults.Clamped() == defaults);
 }

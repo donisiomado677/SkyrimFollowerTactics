@@ -11,7 +11,7 @@ has_toc: false
 ## Unreleased
 
 - **Give potion:** a follower hands one of their own potions to the player, an ally or a named follower, chosen as a drink is. It takes effect at once, without the drinking animation, so animated-potion mods do not stop the player mid-fight.
-- **Help up:** a follower raises an ally who is bleeding out within a step or two, after a moment beside them without being knocked down. The ally stands with 30% of their health, the helper pays 30% of their stamina, once a fight per ally. Potions are no longer given to someone bleeding out.
+- **Help up:** a follower raises an ally who is bleeding out within a step or two, after 3 seconds beside them without being knocked down; with SkyPrompt installed, a ring over the fallen shows how far along it is. The ally stands with 30% of their health, the helper pays 30% of their stamina, once a fight per ally. Potions are no longer given to someone bleeding out.
 - **Walk over to give potions:** in a fight, a follower walks to someone up to about 21 m away, fighting on the way, and hands the potion over on arrival; one follower at a time. `Settings` → `Combat AI` tunes how far and how long.
 - **Run to help up:** the same from further away: the follower runs over to the fallen through the fight first.
 - **Taunt:** a follower draws up to three enemies near onto themself for 4 seconds each, those attacking the party first. A nudge, not an order: each enemy turns as if by its own choice and then chooses again by itself. Aim it at an enemy to draw that one alone for 8 seconds, or at one of the party to guard them and whoever is helping them up. The follower glows red while it holds. Costs 20% stamina, 20 s between taunts; Anniversary Edition only for now.

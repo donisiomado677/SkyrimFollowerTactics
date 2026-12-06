@@ -25,6 +25,10 @@ struct IniSettings
     // `[Interface] language`: the panel's catalog, "zh-CN"; empty, or
     // "auto", follows the game's own language (core/I18n.h).
     std::string language;
+    // `[Interface] helpUpRing`: whether a help up shows its progress as a
+    // ring over the fallen (SkyPrompt, when it is installed;
+    // game/HelpUpPrompt.h).
+    bool helpUpRing{true};
 };
 
 // The file's text, as read. A `[Log]` section with `level` (error, warn,

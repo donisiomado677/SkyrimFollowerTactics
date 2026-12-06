@@ -11,6 +11,7 @@
 #include "game/Approach.h"
 #include "game/Blows.h"
 #include "game/HelpUp.h"
+#include "game/HelpUpPrompt.h"
 #include "game/Hits.h"
 #include "game/I18n.h"
 #include "game/Log.h"
@@ -56,6 +57,7 @@ void OnDataLoaded()
     ft::fix::InstallStaffChargeFix();
     ft::game::FindToggles();
     ft::game::WatchCasts();
+    ft::game::InstallHelpUpPrompts();
 
     ft::log::plugin.info("FollowerTactics loaded");
 
