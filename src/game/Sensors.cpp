@@ -150,6 +150,17 @@ bool HandBusy(RE::MagicCaster::State state)
            state == S::kCharging || state == S::kCasting;
 }
 
+// How long a heal seen on someone still counts after it was last seen.
+constexpr double kHealLingers = 2.0;
+// Whom a heal was last seen on, by whom, and until when it counts (tactics
+// clock). Game thread, as the snapshot is.
+struct HealSeen
+{
+    std::uint32_t by = 0;
+    double until = 0.0;
+};
+std::unordered_map<std::uint32_t, HealSeen> g_healSeen;
+
 // Someone of the party casting a heal at `target` (core/Approach.h,
 // GiveClaim::healing): one of our casts armed for them, from the arm --
 // before the AI has begun it -- or any hand of `casters` charging or
@@ -163,14 +174,32 @@ ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &cas
     if (!target)
         return claim;
     const auto targetId = target->GetFormID();
-    claim.by = ArmedCastAt(
+    // A heal seen on them a moment ago still stands: a held heal aimed by
+    // hand slips off a moving target for a tick and is back the next, and
+    // one just let go has only now landed its last. Seen in play
+    // (2026-12-06): a bottle handed over in the middle of the player's
+    // Healing Hands, and one half a second after each cast ended.
+    const double now = TacticsSeconds();
+    if (const auto it = g_healSeen.find(targetId); it != g_healSeen.end())
+    {
+        const double left = it->second.until - now;
+        if (left > 0.0 && left <= kHealLingers)
+        {
+            claim.by = it->second.by;
+            claim.healing = true;
+        }
+        else
+            g_healSeen.erase(it);
+    }
+    ft::GiveClaim fresh;
+    fresh.by = ArmedCastAt(
         targetId, [](std::uint32_t form) { return RestoresHealth(RE::TESForm::LookupByID<RE::MagicItem>(form)); });
-    if (claim.by == 0)
+    if (fresh.by == 0)
     {
         using Source = RE::MagicSystem::CastingSource;
         for (RE::Actor *caster : casters)
         {
-            if (claim.by != 0)
+            if (fresh.by != 0)
                 break;
             if (!caster)
                 continue;
@@ -180,7 +209,7 @@ ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &cas
                 if (hand && hand->currentSpell && HandBusy(hand->state.get()) &&
                     hand->desiredTarget.get().get() == target && RestoresHealth(hand->currentSpell))
                 {
-                    claim.by = caster->GetFormID();
+                    fresh.by = caster->GetFormID();
                     break;
                 }
             }
@@ -191,19 +220,26 @@ ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &cas
     // `casters`. A held heal -- Healing Hands -- is on them for as long as
     // it is held, and this is the one way the player's is seen: the player
     // aims by the crosshair, and their hands carry no desired target.
-    if (claim.by == 0)
+    if (fresh.by == 0)
     {
         ForEachActiveEffect(target, [&](RE::ActiveEffect &effect) {
-            if (claim.by != 0 || !effect.spell || !effect.spell->As<RE::SpellItem>() || !RestoresHealth(effect.spell))
+            if (fresh.by != 0 || !effect.spell || !effect.spell->As<RE::SpellItem>() || !RestoresHealth(effect.spell))
                 return;
             const auto caster = effect.caster.get();
             if (!caster || caster.get() == target)
                 return;
             if (std::find(casters.begin(), casters.end(), caster.get()) != casters.end())
-                claim.by = caster->GetFormID();
+                fresh.by = caster->GetFormID();
         });
     }
-    claim.healing = claim.by != 0;
+    fresh.healing = fresh.by != 0;
+    // Seen now: it stands for a moment after, whoever asks. Not seen now:
+    // what was seen a moment ago, above, stands in for it.
+    if (fresh.by != 0)
+    {
+        g_healSeen[targetId] = {fresh.by, now + kHealLingers};
+        return fresh;
+    }
     return claim;
 }
 
