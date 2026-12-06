@@ -333,9 +333,7 @@ shareable named profiles. Actions to come are in `dev/ACTIONS.md`.
 **Defaults (2026-09-04):** a follower starts with NO rules; both switches start on,
 which is safe because an empty list does nothing. A fresh install changes nothing
 until a rule is written. The Phase 1 "emergency heal" rule above was the hardcoded
-default until then. Since 2026-12-02 the mod also manages nobody until the player puts them on
-the roster (`dev/ROSTER.md`): pins, combat style tuning, the AI's scores and
-training reach only a follower on it, and `manageAll` in the ini turns that off.
+default until then.
 
 ## Where the log is
 
