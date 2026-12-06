@@ -76,20 +76,16 @@ void SetSettings(const ft::Settings &settings)
                         {"selfDamageSpells", settings.selfDamageSpells},
                         {"manageCombatStyle", settings.manageCombatStyle},
                         {"giveApproach", settings.giveApproach},
-                        {"giveApproachReach", static_cast<double>(settings.approach.reach)},
-                        {"giveApproachMaxSeconds", settings.approach.maxSeconds},
-                        {"giveApproachRestSeconds", settings.approach.restSeconds},
-                        {"giveApproachTries", settings.approach.tries}},
+                        {"giveApproachReach", static_cast<double>(settings.approach.reach)}},
                        "settings: dual wield combat style {}, dual casting perks {}, power bash perk {}, "
                        "varied AI choices {}, self-targeting damage spells {}, combat style tuning {}, walk to give {} "
-                       "(up to {:.0f} units, {:.0f} s; rest {:.0f} s; {} tries)",
+                       "(up to {:.0f} units)",
                        settings.requireDualWieldStyle ? "required" : "not required",
                        settings.requireDualCastPerks ? "required" : "not required",
                        settings.requirePowerBashPerk ? "required" : "not required",
                        settings.variedAiChoices ? "on" : "off", settings.selfDamageSpells ? "on" : "off",
                        settings.manageCombatStyle ? "on" : "off", settings.giveApproach ? "on" : "off",
-                       settings.approach.reach, settings.approach.maxSeconds, settings.approach.restSeconds,
-                       settings.approach.tries);
+                       settings.approach.reach);
 }
 
 } // namespace ft::game

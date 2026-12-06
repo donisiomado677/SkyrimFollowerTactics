@@ -143,8 +143,9 @@ struct Settings
     // reach walks over to hand it (core/Approach.h). Off, the rule waits
     // until they happen to be close.
     bool giveApproach{true};
-    // How far and how long they walk, and how soon they give it up
-    // (core/Approach.h, ApproachStyle). Held to its ranges when read.
+    // How far they walk (core/Approach.h, ApproachStyle): the reach is the
+    // Settings page's and is kept with the save, held to its range when
+    // read; the rest of the style stays at the core's defaults.
     ApproachStyle approach{};
 };
 
