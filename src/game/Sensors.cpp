@@ -154,7 +154,9 @@ bool HandBusy(RE::MagicCaster::State state)
 // GiveClaim::healing): one of our casts armed for them, from the arm --
 // before the AI has begun it -- or any hand of `casters` charging or
 // casting a healing spell with them as its desired target, which is how
-// the combat AI's own heals on an ally are seen. Nobody: an empty claim.
+// the combat AI's own heals on an ally are seen; or a healing spell of
+// theirs already running on them, which is how the player's is. Nobody: an
+// empty claim.
 ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &casters)
 {
     ft::GiveClaim claim;
@@ -183,6 +185,23 @@ ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &cas
                 }
             }
         }
+    }
+    // Or a heal of theirs already running on them: a spell (not a potion,
+    // not an enchantment) that refills health, cast by another of
+    // `casters`. A held heal -- Healing Hands -- is on them for as long as
+    // it is held, and this is the one way the player's is seen: the player
+    // aims by the crosshair, and their hands carry no desired target.
+    if (claim.by == 0)
+    {
+        ForEachActiveEffect(target, [&](RE::ActiveEffect &effect) {
+            if (claim.by != 0 || !effect.spell || !effect.spell->As<RE::SpellItem>() || !RestoresHealth(effect.spell))
+                return;
+            const auto caster = effect.caster.get();
+            if (!caster || caster.get() == target)
+                return;
+            if (std::find(casters.begin(), casters.end(), caster.get()) != casters.end())
+                claim.by = caster->GetFormID();
+        });
     }
     claim.healing = claim.by != 0;
     return claim;
