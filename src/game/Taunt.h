@@ -34,8 +34,9 @@ namespace ft::game
 // What a taunt by `taunter` could do to `enemy` (ActorView::taunt).
 [[nodiscard]] ft::ActorView::TauntSight ReadTauntSight(RE::Actor *taunter, RE::Actor *enemy);
 
-// What the snapshot saw of the fight, kept for the dispatch in the same
-// tick, which plans the taunt from it at the rule's target.
+// What the turn's snapshot saw of the fight, handed over by the tick just
+// before it dispatches a taunt (Tactics.cpp), which plans the taunt from it
+// at the rule's target.
 void NoteTauntSight(std::uint32_t taunterId, std::span<const ft::ActorView> allies,
                     std::span<const ft::ActorView> enemies, float reach);
 

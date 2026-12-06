@@ -780,6 +780,11 @@ void RunTurn(RE::Actor *actor, double now, const ft::ActorRules &lists, bool hel
     const ft::Decision &decision = turn.decision;
     const ft::Decision::Step &step = *decision.step;
     const std::string &label = decision.rule.label;
+    // A taunt is planned at its dispatch from what this turn's snapshot
+    // saw of the fight (game/Taunt.h): handed over here, by the tick, so
+    // building a snapshot for the panel leaves nothing behind.
+    if (ft::IsTaunt(step.action.kind))
+        NoteTauntSight(id, snap.allies, snap.enemies, snap.tauntReach);
     // A requested cast's, power attack's or bash's outcome follows when
     // it is over, as rule.resolved, naming the rule given here.
     const ActionResult result = Execute(step.action, step.target, actor, decision.ruleIndex, label,

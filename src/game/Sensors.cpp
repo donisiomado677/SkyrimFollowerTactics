@@ -559,7 +559,6 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
         const ft::TauntStyle &taunt = CurrentTauntStyle();
         s.tauntReach = taunt.reach;
         s.tauntStaminaCost = taunt.staminaCost * ReadStat(actor, RE::ActorValue::kStamina).max;
-        NoteTauntSight(actor->GetFormID(), s.allies, s.enemies, s.tauntReach);
     }
     s.corpses = party.corpses;
     // How far a follower will walk to hand a potion over (core/Approach.h):
