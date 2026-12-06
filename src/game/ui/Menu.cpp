@@ -160,8 +160,9 @@ void DrawSettings()
                Tr("Click to have followers walk over to give a potion to someone further away (follower only)"),
                Tr("Click to have followers give potions only when already close (follower only)")))
         settings.giveApproach = !settings.giveApproach;
-    // How far they walk (core/Approach.h, ApproachStyle::reach); greyed
-    // with the walk off. How long a walk may take, the rest after one given
+    // How far they walk (core/Approach.h, ApproachStyle::reach). It is
+    // how far Run to help up goes too (core/HelpUp.h), which the switch
+    // above does not turn off, so it is never greyed. How long a walk may take, the rest after one given
     // up and the tries are the core's own numbers, not the player's to set.
     {
         const auto slider = [](const char *id, float &value, float lo, float hi, const char *format, const char *label,
@@ -177,14 +178,13 @@ void DrawSettings()
         };
         // Metres on the page, game units underneath: 70 units to the metre.
         constexpr float kUnitsPerMetre = 70.0f;
-        Im::BeginDisabled(!settings.giveApproach);
         ft::ApproachStyle &style = settings.approach;
         float metres = style.reach / kUnitsPerMetre;
         if (slider("##giveApproachReach", metres, ft::ApproachStyle::kReachMin / kUnitsPerMetre,
                    ft::ApproachStyle::kReachMax / kUnitsPerMetre, "%.0f m", Tr("Furthest walk to an ally"),
-                   Tr("A follower walks to someone no further away than this to give them a potion")))
+                   Tr("A follower walks to someone no further away than this to give them a potion, and runs "
+                      "no further than this to help them up")))
             style.reach = metres * kUnitsPerMetre;
-        Im::EndDisabled();
     }
     if (settings.requireDualWieldStyle != was.requireDualWieldStyle ||
         settings.requireDualCastPerks != was.requireDualCastPerks ||
