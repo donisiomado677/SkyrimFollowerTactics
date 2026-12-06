@@ -17,11 +17,13 @@
 // a healer's circle this way. This is our own implementation of the same
 // engine mechanism; no code of theirs is used.
 //
-// The area is built by hand, field by field, as the engine's constructor
-// builds one, since the constructor is not called. The layout is confirmed
-// against the controller's own default area before the first one is made,
-// and nothing is made if it does not match: Available() says so, and the
-// give rule then waits for the follower to be close, as it did before.
+// The area is built by the engine's own constructor and added by the
+// controller's own add-an-area, both read on AE alone (game/Addresses.h):
+// on SE and VR nothing is made. The layout, which finding and re-aiming
+// ours needs, is confirmed against the controller's own default area
+// before the first one is made, and nothing is made if it does not match:
+// Available() says so, and the give rule then waits for the follower to be
+// close, as it did before.
 
 namespace RE
 {
@@ -32,8 +34,8 @@ class TESObjectREFR;
 namespace ft::game
 {
 
-// Whether areas can be made at all on this runtime: the vtables were found
-// and the engine's count of live NiRefObjects, which an area is, located.
+// Whether areas can be made at all on this runtime: AE, and the vtables
+// found.
 [[nodiscard]] bool CombatAreasAvailable();
 
 // Draw `actor` to within `radius` of `centre`: our area on their combat

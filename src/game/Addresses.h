@@ -26,8 +26,16 @@ namespace ft::game::addr
 // calls after building a Hold Position area (33259 on AE) and the
 // controller's default one (33214); CombatArea.cpp adds ours through it.
 // Read on 1.6.1170 only (2026-12-04): SE's ID is not known yet, so it is
-// 0 here and asked for on AE alone; SE appends by hand (dev/VERSIONS.md).
+// 0 here and asked for on AE alone; on SE no area is made (dev/VERSIONS.md).
 inline constexpr REL::RelocationID kAddCombatArea{0, 33280};
+
+// CombatAreaReference's constructor: (this, the controller, the reference
+// the area follows, the radius), returning this. It counts the object into
+// NiRefObject's total, takes the centre and the space from the reference
+// and its handle, and leaves the area valid, enabled, at priority 1 with a
+// quarter-second update. Read on 1.6.1170 only (re-read 2026-12-06); SE's
+// (43261 by Fight With Me's reading) is not read by us, so 0 here.
+inline constexpr REL::RelocationID kCombatAreaReferenceCtor{0, 44462};
 
 // TESPackage::CreatePackage(PACKAGE_TYPE): the engine's own factory for a
 // runtime package record (dev/MAGIC.md "Forms at runtime").

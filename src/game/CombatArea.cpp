@@ -4,9 +4,7 @@
 #include "game/Log.h"
 #include "game/Util.h"
 
-#include <atomic>
 #include <cstddef>
-#include <cstring>
 #include <mutex>
 
 namespace ft::game
@@ -15,8 +13,9 @@ namespace
 {
 
 // CombatAreaReference, as its constructor lays it out: read on 1.6.1170
-// (44462, field for field, 2026-12-04) and on 1.5.97 by Fight With Me
-// (43261, and the controller's area update, 32523; dev/VERSIONS.md). The
+// (44462, field for field, 2026-12-04; dev/VERSIONS.md). The engine's own
+// constructor builds ours (Make); the layout is here to find ours again on
+// a controller's list, to aim it at someone else and to turn it off. The
 // fields the engine updates -- the centre from the reference every
 // `interval` seconds -- are left to it.
 struct Area
@@ -67,12 +66,6 @@ State g_state = State::Off;
 bool g_layoutConfirmed = false;
 std::uintptr_t g_referenceVtable = 0;
 std::uintptr_t g_standardVtable = 0;
-// A combat area is a NiRefObject: its constructor counts it into the
-// engine's total of live NiRefObjects (`lock inc`, 1.6.1170's 44462) and
-// the NiRefObject destructor the area's own calls counts it out (46916).
-// Ours never see the constructor, so the count is kept by hand -- the same
-// global CommonLib names, read in both functions.
-volatile std::uint32_t *g_liveObjects = nullptr;
 
 // Once, whoever asks first: the snapshot's builder or the dispatch.
 std::once_flag g_read;
@@ -85,6 +78,14 @@ void ReadOnce()
         log::actions.info("combat areas: not on VR; a give further than a hand's reach waits for them to be close");
         return;
     }
+    // The constructor and the controller's add-an-area are read on AE alone
+    // (game/Addresses.h): on SE nothing is made, rather than made by guess.
+    if (!REL::Module::IsAE())
+    {
+        log::actions.info("combat areas: not read on SE yet; a give further than a hand's reach waits for them to "
+                          "be close");
+        return;
+    }
     g_referenceVtable = REL::Relocation<std::uintptr_t>{RE::VTABLE_CombatAreaReference[0]}.address();
     g_standardVtable = REL::Relocation<std::uintptr_t>{RE::VTABLE_CombatAreaStandard[0]}.address();
     if (!g_referenceVtable || !g_standardVtable)
@@ -92,16 +93,9 @@ void ReadOnce()
         log::actions.warn("combat areas: vtables not found; a give further than a hand's reach waits");
         return;
     }
-    g_liveObjects = RE::NiRefObject::GetTotalObjectCount();
-    if (!g_liveObjects)
-    {
-        log::actions.warn("combat areas: the engine's count of live objects was not found; a give further than a "
-                          "hand's reach waits");
-        return;
-    }
     g_state = State::Ready;
-    log::actions.info("combat areas: ready ({}); a giver walks to whom they give",
-                      REL::Module::IsAE() ? "added by the engine's own call" : "added by hand");
+    log::actions.info("combat areas: ready (built and added by the engine's own calls); a giver walks to whom they "
+                      "give");
 }
 
 // Before the first area is made, the controller's own default area must be
@@ -168,42 +162,28 @@ void Aim(Area &area, RE::TESObjectREFR *centre, float radius)
     area.enabled = true;
 }
 
-// Onto the controller's list, as the engine adds a Hold Position area
-// (1.6.1170's 33259 calls 33280): a plain append and one reference taken,
-// with no lock -- the engine's own call takes none either. On AE that call
-// is made; SE's has not been read (dev/VERSIONS.md), so there the same two
-// steps are done by hand.
-void AddTo(RE::CombatController *controller, Area *area)
-{
-    if (REL::Module::IsAE())
-    {
-        using AddArea = void(RE::CombatController *, Area *);
-        static REL::Relocation<AddArea *> add{addr::kAddCombatArea};
-        add(controller, area);
-        return;
-    }
-    controller->GetRuntimeData().areas.push_back(reinterpret_cast<RE::CombatAreaStandard *>(area));
-    std::atomic_ref<std::uint32_t>(area->refCount).fetch_add(1);
-}
-
-// What the constructor does, field by field. The controller's list holds
-// the one reference to it, and frees it with itself: the destructor gives
-// the memory back to the engine's heap, where RE::malloc took it.
+// Built by the engine's own constructor (1.6.1170's 44462: this, the
+// controller, the reference it follows, the radius), which counts it into
+// the engine's total of live NiRefObjects, reads the centre and the space
+// off the reference and leaves it valid, enabled, at the default priority
+// 1; then marked ours and raised over a Hold Position. Onto the
+// controller's list as the engine adds a Hold Position area (33259 calls
+// 33280): a plain append and one reference taken. That list holds the one
+// reference to it and frees it with itself: the destructor gives the
+// memory back to the engine's heap, where RE::malloc took it.
 Area *Make(RE::CombatController *controller, RE::TESObjectREFR *centre, float radius)
 {
     auto *area = static_cast<Area *>(RE::malloc(sizeof(Area)));
     if (!area)
         return nullptr;
-    std::memset(area, 0, sizeof(Area));
-    area->vtable = reinterpret_cast<void *>(g_referenceVtable);
-    SKSE::stl::atomic_ref live{*g_liveObjects};
-    ++live;
-    area->controller = controller;
+    using Construct = Area *(Area *, RE::CombatController *, RE::TESObjectREFR *, float);
+    static REL::Relocation<Construct *> construct{addr::kCombatAreaReferenceCtor};
+    construct(area, controller, centre, radius);
     area->owner = &g_ours;
-    area->interval = 0.25f;
-    area->valid = true;
-    Aim(*area, centre, radius);
-    AddTo(controller, area);
+    area->priority = kPriority;
+    using AddArea = void(RE::CombatController *, Area *);
+    static REL::Relocation<AddArea *> add{addr::kAddCombatArea};
+    add(controller, area);
     return area;
 }
 
