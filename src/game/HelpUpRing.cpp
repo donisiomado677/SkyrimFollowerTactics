@@ -18,10 +18,12 @@ namespace
 namespace Im = ImGuiMCP;
 namespace Draw = ImGuiMCP::ImDrawListManager;
 
-// One ring: whose attempt, over whom, and how full. `at` is the point over
-// the fallen's head in the world, read on the game thread each tick -- one
-// bleeding out stays where they fell -- so the callback, which may run on
-// another thread, never touches an actor: it only projects a point.
+// One ring: whose attempt, over whom, and how full. `at` is a point in the
+// world over where the fallen is, set on the game thread, so the callback,
+// which may run on another thread, never touches an actor: it only projects
+// a point. It is anchored to the ground under them, not to a bone: the head
+// of one bleeding out sways with the animation, and a ring that followed it
+// from tick to tick jumped and flickered (seen in play 2026-12-07).
 struct Ring
 {
     std::uint32_t helperId{0};
@@ -38,18 +40,26 @@ constexpr std::size_t kSlots = 8;
 std::mutex g_lock;
 std::array<Ring, kSlots> g_rings;
 
-// How far above the head, in game units.
-constexpr float kAbove = 30.0f;
+// How high over the ground under the fallen the ring hangs, in game units:
+// clear of the head of one kneeling in bleedout (about 75 to 85).
+constexpr float kAbove = 115.0f;
+// The fallen moved this far over the ground from where the ring hangs --
+// pushed, or a ragdoll -- and it is hung over them again.
+constexpr float kMoved = 48.0f;
 
 RE::NiPoint3 PointOver(RE::Actor *actor)
 {
     RE::NiPoint3 point = actor->GetPosition();
-    point.z += 60.0f; // where the head of one kneeling is, about, without a skeleton
-    if (auto *model = actor->Get3D())
-        if (auto *head = model->GetObjectByName("NPC Head [Head]"))
-            point = head->world.translate;
     point.z += kAbove;
     return point;
+}
+
+// Whether the fallen has left the place the ring hangs over.
+bool Strayed(const RE::NiPoint3 &ring, RE::Actor *actor)
+{
+    const RE::NiPoint3 now = actor->GetPosition();
+    const float dx = now.x - ring.x, dy = now.y - ring.y, dz = now.z + kAbove - ring.z;
+    return dx * dx + dy * dy + dz * dz > kMoved * kMoved;
 }
 
 RE::NiCamera *CameraUnder(RE::NiAVObject *object)
@@ -141,6 +151,13 @@ void ShowHelpUpRing(RE::Actor *helper, RE::Actor *target)
             }
     if (!slot)
         return;
+    // The same helper over the same one again (an attempt begun anew):
+    // the ring stays as it is and is only emptied, not drawn in afresh.
+    if (slot->helperId == id && slot->target == target->GetHandle())
+    {
+        slot->progress = 0.0f;
+        return;
+    }
     *slot = Ring{};
     slot->helperId = id;
     slot->target = target->GetHandle();
@@ -154,7 +171,7 @@ void UpdateHelpUpRing(std::uint32_t helperId, float progress)
         if (ring.helperId == helperId && helperId != 0)
         {
             ring.progress = std::clamp(progress, 0.0f, 1.0f);
-            if (const auto target = ring.target.get())
+            if (const auto target = ring.target.get(); target && Strayed(ring.at, target.get()))
                 ring.at = PointOver(target.get());
         }
 }
