@@ -1,5 +1,6 @@
 #include "game/HelpUpRing.h"
 
+#include "game/Addresses.h"
 #include "game/Log.h"
 
 #include <SKSEMenuFramework.h>
@@ -19,9 +20,13 @@ namespace Im = ImGuiMCP;
 namespace Draw = ImGuiMCP::ImDrawListManager;
 
 // One ring: whose attempt, over whom, and how full. `at` is a point in the
-// world over where the fallen is, set on the game thread, so the callback,
-// which may run on another thread, never touches an actor: it only projects
-// a point. It is anchored to the ground under them, not to a bone: the head
+// world over where the fallen is, and `x`, `y` where that point is on the
+// screen, both set on the game thread: the camera and the point are read in
+// the player's own update, each frame, as one consistent pair, and the
+// callback, which may run on another thread, only draws at `x`, `y`. Until
+// 2026-12-07 the callback projected the point itself from a camera read
+// outside the game's frame, and the ring blinked whenever anything moved.
+// It is anchored to the ground under them, not to a bone: the head
 // of one bleeding out sways with the animation, and a ring that followed it
 // from tick to tick jumped and flickered (seen in play 2026-12-07).
 struct Ring
@@ -29,6 +34,11 @@ struct Ring
     std::uint32_t helperId{0};
     RE::ActorHandle target;
     RE::NiPoint3 at;
+    // Where `at` is on the screen, 0 to 1 from the top left, and whether it
+    // is on it at all; the game thread's, each frame (ProjectRings).
+    float x{0.0f};
+    float y{0.0f};
+    bool onScreen{false};
     float progress{0.0f};
     // The callback's own: the fill as drawn, eased toward `progress` so a
     // ring told twice a second does not move in steps, and how long shown.
@@ -75,14 +85,57 @@ RE::NiCamera *CameraUnder(RE::NiAVObject *object)
     return nullptr;
 }
 
+// Each ring's point put on the screen. On the game thread, from the
+// player's update, so the camera's matrix and the point are of one frame.
+void ProjectRings()
+{
+    std::lock_guard lock(g_lock);
+    bool any = false;
+    for (const Ring &ring : g_rings)
+        any = any || ring.helperId != 0;
+    if (!any)
+        return;
+    auto *player = RE::PlayerCamera::GetSingleton();
+    auto *camera = CameraUnder(player ? player->cameraRoot.get() : nullptr);
+    for (Ring &ring : g_rings)
+    {
+        if (ring.helperId == 0)
+            continue;
+        ring.onScreen = false;
+        if (!camera)
+            continue;
+        // Pushed away from the place, or a ragdoll: hung over them again.
+        if (const auto target = ring.target.get(); target && Strayed(ring.at, target.get()))
+            ring.at = PointOver(target.get());
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        if (RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, camera->GetRuntimeData2().port,
+                                             ring.at, x, y, z, 1e-5f) &&
+            std::isfinite(x) && std::isfinite(y) && z > 0.0f && x > 0.02f && x < 0.98f && y > 0.03f && y < 0.97f)
+        {
+            ring.x = x;
+            ring.y = 1.0f - y;
+            ring.onScreen = true;
+        }
+    }
+}
+
+// The player's own update, once a frame on the game thread while the game
+// runs (Actor::Update, slot 0xAD of PlayerCharacter's first vtable on SE
+// and AE; addr::kPlayerUpdateSlot). Theirs first, then ours.
+struct PlayerUpdate
+{
+    static void Thunk(RE::PlayerCharacter *player, float delta)
+    {
+        original(player, delta);
+        ProjectRings();
+    }
+    static inline REL::Relocation<decltype(Thunk)> original;
+};
+
 void __stdcall Render()
 {
     auto *ui = RE::UI::GetSingleton();
     if (!ui || ui->GameIsPaused() || SKSEMenuFramework::IsAnyBlockingWindowOpened())
-        return;
-    auto *player = RE::PlayerCamera::GetSingleton();
-    auto *camera = CameraUnder(player ? player->cameraRoot.get() : nullptr);
-    if (!camera)
         return;
     const Im::ImGuiIO *io = Im::GetIO();
     const Im::ImVec2 display = io->DisplaySize;
@@ -97,16 +150,13 @@ void __stdcall Render()
             continue;
         ring.age += dt;
         ring.drawn += (ring.progress - ring.drawn) * (std::min)(1.0f, dt * 8.0f);
-        float x = 0.0f, y = 0.0f, z = 0.0f;
-        if (!RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, camera->GetRuntimeData2().port,
-                                              ring.at, x, y, z, 1e-5f) ||
-            !std::isfinite(x) || !std::isfinite(y) || z <= 0.0f || x < 0.02f || x > 0.98f || y < 0.03f || y > 0.97f)
+        if (!ring.onScreen)
             continue;
         // In over a fifth of a second, from a little smaller.
         const float in = std::clamp(ring.age / 0.2f, 0.0f, 1.0f);
         const float radius = 20.0f * scale * (0.7f + 0.3f * in);
         const float thick = 4.5f * scale;
-        const Im::ImVec2 centre{x * display.x, (1.0f - y) * display.y};
+        const Im::ImVec2 centre{ring.x * display.x, ring.y * display.y};
         const auto alpha = [in](float of) { return static_cast<int>(of * in); };
         Draw::AddCircle(draw, centre, radius, IM_COL32(0, 0, 0, alpha(120.0f)), 48, thick + 2.5f * scale);
         Draw::AddCircle(draw, centre, radius, IM_COL32(255, 255, 255, alpha(70.0f)), 48, thick);
@@ -128,6 +178,8 @@ void InstallHelpUpRings()
         return;
     // Kept for the life of the process: the framework calls it each frame.
     static const auto *element = SKSEMenuFramework::AddHudElement(Render);
+    REL::Relocation<std::uintptr_t> table{RE::VTABLE_PlayerCharacter[0]};
+    PlayerUpdate::original = table.write_vfunc(addr::kPlayerUpdateSlot, PlayerUpdate::Thunk);
     log::plugin.info("help up: our own ring registered with the menu framework{}",
                      element ? "" : " (no element returned)");
 }
@@ -169,11 +221,7 @@ void UpdateHelpUpRing(std::uint32_t helperId, float progress)
     std::lock_guard lock(g_lock);
     for (Ring &ring : g_rings)
         if (ring.helperId == helperId && helperId != 0)
-        {
             ring.progress = std::clamp(progress, 0.0f, 1.0f);
-            if (const auto target = ring.target.get(); target && Strayed(ring.at, target.get()))
-                ring.at = PointOver(target.get());
-        }
 }
 
 void HideHelpUpRing(std::uint32_t helperId)

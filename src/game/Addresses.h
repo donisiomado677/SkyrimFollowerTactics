@@ -233,6 +233,14 @@ inline constexpr REL::RelocationID kRebuildInventory{43648, 44879};
 inline constexpr REL::VariantOffset kRebuildInventoryCostCall{0x56F, 0x2CA, 0};
 inline constexpr REL::VariantOffset kRebuildInventoryFrame{0x140, 0xD0, 0};
 
+// Actor::Update(float delta) in PlayerCharacter's first vtable: the
+// player's own update, once a frame on the game thread while the game
+// runs. Slot 0xAD on SE and AE by CommonLib's layout (Actor.h; VR's is
+// another and is not built). The help up ring puts its point on the
+// screen from here (HelpUpRing.cpp, a probe, 2026-12-07; not yet read from
+// the executable by us).
+inline constexpr std::size_t kPlayerUpdateSlot = 0xAD;
+
 } // namespace ft::game::addr
 
 // Progression's code, in fp::game, names these as addr:: too.
